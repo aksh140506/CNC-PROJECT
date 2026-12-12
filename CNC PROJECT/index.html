@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dijkstra Routing Simulator — OSI Network Layer</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Cytoscape.js for interactive network graph visualization -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="app-header" id="top">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="5" cy="12" r="2.5"></circle>
+            <circle cx="19" cy="6" r="2.5"></circle>
+            <circle cx="19" cy="18" r="2.5"></circle>
+            <circle cx="12" cy="12" r="2.5"></circle>
+            <line x1="7.5" y1="12" x2="9.5" y2="12"></line>
+            <line x1="14.2" y1="10.8" x2="16.8" y2="7.2"></line>
+            <line x1="14.2" y1="13.2" x2="16.8" y2="16.8"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>DIJKSTRA ROUTING SIMULATOR</h1>
+          <p class="subtitle">Interactive Network Layer Routing and Shortest Path Visualization</p>
+        </div>
+      </div>
+
+      <nav class="header-nav" aria-label="Main navigation">
+        <a href="#simulator-dashboard" class="nav-pill active" id="nav-simulator">Simulator</a>
+        <a href="#learn-section" class="nav-pill" id="nav-learn">Learn Dijkstra's Algorithm</a>
+        <span class="layer-badge" title="OSI Layer 3: Network Layer — Link-State Routing (OSPF SPF)">OSI Layer 3 · OSPF SPF</span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container" id="simulator-dashboard">
+    <!-- Network Statistics Bar -->
+    <section class="stats-bar" aria-label="Network statistics">
+      <div class="stat-card">
+        <span class="stat-label">Total Routers</span>
+        <div class="stat-value-row">
+          <strong class="stat-value" id="stat-routers">6</strong>
+          <span class="stat-sub" id="stat-routers-sub">6 active</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Total Connections</span>
+        <div class="stat-value-row">
+          <strong class="stat-value" id="stat-connections">9</strong>
+          <span class="stat-sub" id="stat-connections-sub">9 up</span>
+        </div>
+      </div>
+      <div class="stat-card stat-source">
+        <span class="stat-label">Source Router</span>
+        <div class="stat-value-row">
+          <strong class="stat-value mono" id="stat-source">R1</strong>
+          <span class="stat-sub">Origin</span>
+        </div>
+      </div>
+      <div class="stat-card stat-dest">
+        <span class="stat-label">Destination Router</span>
+        <div class="stat-value-row">
+          <strong class="stat-value mono" id="stat-destination">R6</strong>
+          <span class="stat-sub">Target</span>
+        </div>
+      </div>
+      <div class="stat-card stat-cost">
+        <span class="stat-label">Shortest Path Cost</span>
+        <div class="stat-value-row">
+          <strong class="stat-value mono" id="stat-cost">—</strong>
+          <span class="stat-sub">Total metric</span>
+        </div>
+      </div>
+      <div class="stat-card stat-hops">
+        <span class="stat-label">Number of Hops</span>
+        <div class="stat-value-row">
+          <strong class="stat-value mono" id="stat-hops">—</strong>
+          <span class="stat-sub">Router jumps</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Dashboard Grid -->
+    <section class="dashboard-grid">
+      <!-- Left Control Rail -->
+      <aside class="control-rail" aria-label="Routing and network controls">
+        <!-- Route Selection & Primary Actions -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Route Control</h2>
+            <span class="panel-tag">SPF</span>
+          </div>
+          <div class="panel-body">
+            <div class="selector-row">
+              <div class="form-group">
+                <label for="source-select">Source Router</label>
+                <select id="source-select" class="input-select"></select>
+              </div>
+              <button type="button" class="btn-icon-swap" id="btn-swap-endpoints" title="Swap source and destination" aria-label="Swap source and destination">
+                ⇄
+              </button>
+              <div class="form-group">
+                <label for="destination-select">Destination Router</label>
+                <select id="destination-select" class="input-select"></select>
+              </div>
+            </div>
+
+            <div class="action-stack">
+              <button type="button" class="btn btn-primary" id="btn-calculate">
+                Calculate Shortest Path
+              </button>
+              <button type="button" class="btn btn-cyan" id="btn-start-simulation">
+                Start Simulation
+              </button>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="action-grid">
+              <button type="button" class="btn btn-secondary" id="btn-add-router">
+                + Add Router
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-add-connection">
+                + Add Connection
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-random-network">
+                Generate Random Network
+              </button>
+              <button type="button" class="btn btn-outline-danger" id="btn-reset-network">
+                Reset Network
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fault Simulation Panel (Link Failure & Router Failure) -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Fault Simulation</h2>
+            <button type="button" class="btn-link hidden" id="btn-restore-all">Restore All</button>
+          </div>
+          <div class="panel-body">
+            <!-- Link Failure Simulation -->
+            <div class="fault-block">
+              <label for="link-failure-select" class="block-label">Link Failure Simulation</label>
+              <div class="inline-control">
+                <select id="link-failure-select" class="input-select"></select>
+                <button type="button" class="btn btn-warning btn-sm" id="btn-toggle-link-failure">
+                  Simulate Link Failure
+                </button>
+              </div>
+              <div id="failed-links-list" class="chip-list" aria-live="polite"></div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Router Failure Simulation -->
+            <div class="fault-block">
+              <label for="router-failure-select" class="block-label">Router Failure Simulation</label>
+              <div class="inline-control">
+                <select id="router-failure-select" class="input-select"></select>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-toggle-router-failure">
+                  Disable Router
+                </button>
+              </div>
+              <div id="failed-routers-list" class="chip-list" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contextual Selection Inspector & Network Editor -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Element Inspector</h2>
+            <span class="panel-hint" id="inspector-type-badge">None Selected</span>
+          </div>
+          <div class="panel-body">
+            <div id="inspector-empty" class="inspector-empty">
+              Click any <strong>router</strong> or <strong>connection</strong> in the topology graph to inspect, edit cost, disable/restore, or delete it.
+            </div>
+
+            <!-- Router Inspector -->
+            <div id="inspector-router" class="inspector-content hidden">
+              <div class="inspector-title-row">
+                <span class="inspector-id mono" id="insp-router-id">R1</span>
+                <span class="status-pill" id="insp-router-status">Online</span>
+              </div>
+              <p class="inspector-meta" id="insp-router-links">Connected links: 0</p>
+              <div class="inspector-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="insp-set-source">Set as Source</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="insp-set-dest">Set as Destination</button>
+                <button type="button" class="btn btn-warning btn-sm" id="insp-toggle-router">Disable Router</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" id="insp-delete-router">Delete Router</button>
+              </div>
+            </div>
+
+            <!-- Connection Inspector -->
+            <div id="inspector-edge" class="inspector-content hidden">
+              <div class="inspector-title-row">
+                <span class="inspector-id mono" id="insp-edge-label">R1 ↔ R2</span>
+                <span class="status-pill" id="insp-edge-status">Active</span>
+              </div>
+              <div class="inline-control edit-weight-row">
+                <label for="insp-edge-weight" class="sr-only">Connection Cost</label>
+                <input type="number" id="insp-edge-weight" class="input-field" min="0" step="1" placeholder="Cost" />
+                <button type="button" class="btn btn-primary btn-sm" id="insp-save-weight">Update Cost</button>
+              </div>
+              <div class="inspector-actions">
+                <button type="button" class="btn btn-warning btn-sm" id="insp-toggle-edge">Disable Link</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" id="insp-delete-edge">Delete Connection</button>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Quick Topology Management Lists -->
+            <details class="topology-drawer">
+              <summary>Manage All Routers &amp; Connections</summary>
+              <div class="drawer-section">
+                <div class="drawer-subtitle">Routers</div>
+                <div id="manage-routers-list" class="manage-list"></div>
+              </div>
+              <div class="drawer-section">
+                <div class="drawer-subtitle">Connections</div>
+                <div id="manage-edges-list" class="manage-list"></div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Stage: Topology Graph + Results + Step-by-Step Simulation -->
+      <div class="main-stage">
+        <!-- Cytoscape Network Topology Card -->
+        <div class="panel graph-panel">
+          <div class="panel-header graph-header">
+            <div class="graph-title-group">
+              <h2>Network Topology</h2>
+              <span class="mode-badge" id="graph-mode-badge">Shortest Path Ready</span>
+            </div>
+            <div class="graph-toolbar">
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-layout-auto" title="Auto-arrange routers">Auto Layout</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-fit-view" title="Fit network inside view">Fit View</button>
+            </div>
+          </div>
+
+          <div class="cy-wrapper">
+            <div id="cy" role="application" aria-label="Interactive network topology graph"></div>
+            <div class="canvas-tip">Drag routers to rearrange · Click a router or link to inspect or simulate failure</div>
+          </div>
+
+          <!-- Legend Bar -->
+          <div class="graph-legend" aria-label="Graph legend">
+            <span class="legend-item"><span class="dot dot-normal"></span>Normal Router</span>
+            <span class="legend-item"><span class="dot dot-source"></span>Source</span>
+            <span class="legend-item"><span class="dot dot-dest"></span>Destination</span>
+            <span class="legend-item"><span class="dot dot-path"></span>Shortest Path</span>
+            <span class="legend-item"><span class="dot dot-current"></span>Examining</span>
+            <span class="legend-item"><span class="dot dot-visited"></span>Visited</span>
+            <span class="legend-item"><span class="dot dot-disabled"></span>Failed Router</span>
+            <span class="legend-item"><span class="line-swatch line-normal"></span>Active Link</span>
+            <span class="legend-item"><span class="line-swatch line-path"></span>Shortest Path Link</span>
+            <span class="legend-item"><span class="line-swatch line-failed"></span>Failed Link</span>
+          </div>
+        </div>
+
+        <!-- Shortest Path Result Panel -->
+        <div class="panel result-panel" id="result-panel" aria-live="polite">
+          <div class="panel-header">
+            <h2>Shortest Path Result</h2>
+            <span class="status-pill status-success" id="result-status-pill">Path Found</span>
+          </div>
+          <div class="panel-body">
+            <div id="result-message" class="result-message"></div>
+            <div id="result-reroute-banner" class="reroute-banner hidden"></div>
+            <div id="result-path-visual" class="path-visual"></div>
+            <div class="result-summary-grid" id="result-summary-grid">
+              <div class="summary-item">
+                <span class="summary-label">Total Path Cost</span>
+                <strong class="summary-val mono" id="res-total-cost">—</strong>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">Total Hops</span>
+                <strong class="summary-val mono" id="res-total-hops">—</strong>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">Routers in Path</span>
+                <strong class="summary-val mono" id="res-routers-list">—</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step-by-Step Algorithm Simulation Panel -->
+        <div class="panel simulation-panel" id="simulation-panel">
+          <div class="panel-header">
+            <div class="sim-title-group">
+              <h2>Step-by-Step Algorithm Execution</h2>
+              <span class="step-counter mono" id="sim-step-counter">Ready — Click "Start Simulation"</span>
+            </div>
+            <div class="speed-control">
+              <label for="sim-speed">Speed</label>
+              <select id="sim-speed" class="input-select input-select-xs">
+                <option value="1800">0.5× (Slow)</option>
+                <option value="1100" selected>1× (Normal)</option>
+                <option value="700">1.5× (Fast)</option>
+                <option value="400">2.5× (Very Fast)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <!-- Playback Controls -->
+            <div class="sim-controls-bar">
+              <div class="sim-btn-group">
+                <button type="button" class="btn btn-cyan btn-sm" id="btn-sim-play">▶ Play</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-pause" disabled>⏸ Pause</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-prev" disabled>◀ Previous Step</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-next">Next Step ▶</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-reset">↺ Reset Simulation</button>
+              </div>
+              <div class="progress-track" aria-hidden="true">
+                <div class="progress-fill" id="sim-progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Plain-English Step Explanation -->
+            <div class="explanation-box" id="sim-explanation-box">
+              <div class="explanation-header">
+                <span class="explanation-tag" id="sim-step-tag">IDLE</span>
+                <span class="update-pill hidden" id="sim-update-pill"></span>
+              </div>
+              <p id="sim-explanation-text">
+                Click <strong>Start Simulation</strong> or <strong>Next Step</strong> to watch Dijkstra's algorithm examine routers, compare link costs, update tentative distances, and build the shortest path step by step.
+              </p>
+            </div>
+
+            <!-- Algorithm Live State Metadata -->
+            <div class="sim-state-grid">
+              <div class="state-box">
+                <span class="state-box-label">Current Router</span>
+                <strong class="state-box-value mono" id="sim-current-router">—</strong>
+              </div>
+              <div class="state-box">
+                <span class="state-box-label">Checking Neighbor</span>
+                <strong class="state-box-value mono" id="sim-checking-neighbor">—</strong>
+              </div>
+              <div class="state-box">
+                <span class="state-box-label">Visited Routers</span>
+                <div class="state-chips" id="sim-visited-chips"><span class="muted">None yet</span></div>
+              </div>
+              <div class="state-box">
+                <span class="state-box-label">Unvisited Routers</span>
+                <div class="state-chips" id="sim-unvisited-chips"><span class="muted">—</span></div>
+              </div>
+            </div>
+
+            <!-- Live Distance & Previous Router Table -->
+            <div class="table-wrapper">
+              <table class="routing-table" aria-label="Dijkstra algorithm distance table">
+                <thead>
+                  <tr>
+                    <th>Router</th>
+                    <th>Shortest Distance from <span id="table-source-label" class="mono">R1</span></th>
+                    <th>Previous Router</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="sim-distance-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Educational Section: Learn Dijkstra's Algorithm -->
+    <section class="learn-section" id="learn-section" aria-labelledby="learn-heading">
+      <div class="section-header-row">
+        <div>
+          <span class="section-eyebrow">Computer Networks · OSI Layer 3 Study Guide</span>
+          <h2 id="learn-heading">Learn Dijkstra's Algorithm</h2>
+          <p class="section-intro">
+            A clear, beginner-friendly guide to how Network Layer routers compute least-cost paths across computer networks.
+          </p>
+        </div>
+        <a href="#simulator-dashboard" class="btn btn-secondary btn-sm">↑ Back to Simulator</a>
+      </div>
+
+      <!-- Core Networking Concepts Grid -->
+      <div class="learn-grid">
+        <article class="learn-card">
+          <h3>1. What is a Computer Network?</h3>
+          <p>
+            A computer network is a collection of interconnected devices—such as computers, servers, switches, and routers—that exchange data and share resources over wired or wireless communication links.
+          </p>
+        </article>
+
+        <article class="learn-card">
+          <h3>2. What is a Router?</h3>
+          <p>
+            A router is a Layer 3 networking device that connects different networks together. It inspects the destination IP address of each incoming packet and decides which outgoing link will move the packet closer to its destination.
+          </p>
+        </article>
+
+        <article class="learn-card">
+          <h3>3. What is the Network Layer?</h3>
+          <p>
+            The <strong>Network Layer (Layer 3 of the OSI Model)</strong> is responsible for logical addressing (such as IPv4/IPv6) and end-to-end packet forwarding across multiple interconnected networks. Routing algorithms operate at this layer.
+          </p>
+        </article>
+
+        <article class="learn-card">
+          <h3>4. What is Routing?</h3>
+          <p>
+            Routing is the process of selecting a path through a network from a source device to a destination device. Routers run routing protocols to discover topology changes and build forwarding tables.
+          </p>
+        </article>
+
+        <article class="learn-card">
+          <h3>5. What is Shortest Path Routing?</h3>
+          <p>
+            Shortest path routing selects the path with the <strong>lowest total cost</strong> between a source router and a destination router. "Shortest" does not always mean fewest hops—a 5-hop route over fast fiber links can have a lower total cost than a 2-hop route over congested links.
+          </p>
+        </article>
+
+        <article class="learn-card">
+          <h3>6. What is Dijkstra's Algorithm?</h3>
+          <p>
+            Invented by Dutch computer scientist Edsger W. Dijkstra in 1956, Dijkstra's algorithm is a greedy graph algorithm that finds the guaranteed minimum-cost path from a single source node to all other reachable nodes in a network with non-negative link weights.
+          </p>
+        </article>
+
+        <article class="learn-card">
+          <h3>7. What is Link Cost or Weight?</h3>
+          <p>
+            Each connection between two routers is assigned a non-negative number called its <strong>cost</strong> (or weight). In real networks, cost typically reflects link bandwidth, propagation delay, reliability, or monetary expense—lower cost means a better, faster link.
+          </p>
+        </article>
+
+        <article class="learn-card">
+          <h3>8. Source &amp; Destination Routers</h3>
+          <p>
+            The <strong>Source Router</strong> is where the packet originates (initial distance = 0). The <strong>Destination Router</strong> is the target router where the packet must be delivered. Changing either endpoint changes the computed shortest path tree.
+          </p>
+        </article>
+      </div>
+
+      <!-- How Dijkstra Works + OSPF Spotlight -->
+      <div class="learn-two-col">
+        <article class="learn-card learn-highlight">
+          <h3>9. How Does Dijkstra's Algorithm Work?</h3>
+          <ol class="steps-list">
+            <li><strong>Initialize distances:</strong> Set the source router's distance to <code>0</code> and every other router's distance to <code>∞</code> (infinity). Mark all active routers as unvisited.</li>
+            <li><strong>Pick the closest unvisited router:</strong> Choose the unvisited router <code>u</code> with the smallest tentative distance.</li>
+            <li><strong>Relax neighboring links:</strong> For each unvisited neighbor <code>v</code> of <code>u</code>, compute <code>newCost = dist[u] + cost(u, v)</code>. If <code>newCost &lt; dist[v]</code>, update <code>dist[v] = newCost</code> and record <code>prev[v] = u</code>.</li>
+            <li><strong>Mark as visited:</strong> Once all neighbors of <code>u</code> are checked, mark <code>u</code> as visited. Its shortest distance is now final.</li>
+            <li><strong>Repeat until done:</strong> Continue until the destination router is selected as the minimum unvisited router, or no reachable unvisited routers remain.</li>
+            <li><strong>Reconstruct path:</strong> Follow the <code>prev</code> pointers backward from the destination to the source.</li>
+          </ol>
+        </article>
+
+        <article class="learn-card learn-ospf">
+          <div class="ospf-badge">Real-World Protocol</div>
+          <h3>10. How is Dijkstra Related to OSPF?</h3>
+          <p>
+            <strong>OSPF (Open Shortest Path First)</strong> is one of the most widely used interior gateway routing protocols on the Internet and enterprise networks.
+          </p>
+          <p>
+            OSPF uses a <strong>link-state routing</strong> approach:
+          </p>
+          <ul class="bullet-list">
+            <li>Every OSPF router discovers its directly attached neighbors and measures link costs (usually inversely proportional to interface bandwidth).</li>
+            <li>Routers flood <strong>Link-State Advertisements (LSAs)</strong> so every router in the area builds an identical map of the network called the <strong>Link-State Database (LSDB)</strong>.</li>
+            <li>Each router independently runs <strong>Dijkstra's Shortest Path First (SPF) algorithm</strong> on its LSDB, using itself as the root, to compute the optimal next-hop router for every destination.</li>
+            <li>When a link or router fails (just like in this simulator!), updated LSAs are flooded and every router re-runs Dijkstra to rapidly converge on an alternate loop-free path.</li>
+          </ul>
+        </article>
+      </div>
+
+      <!-- Advantages & Limitations -->
+      <div class="learn-two-col">
+        <article class="learn-card">
+          <h3>Advantages of Dijkstra's Algorithm</h3>
+          <ul class="bullet-list list-pros">
+            <li><strong>Guaranteed optimal routes:</strong> Always finds the exact minimum-cost path when link weights are non-negative.</li>
+            <li><strong>Fast convergence:</strong> Efficiently computes shortest paths using a priority queue in <code>O((V + E) log V)</code> time.</li>
+            <li><strong>Loop-free forwarding:</strong> Produces a Shortest Path Tree (SPT), preventing routing loops in link-state protocols like OSPF.</li>
+            <li><strong>Supports flexible metrics:</strong> Works with bandwidth, delay, hop count, or custom administrative costs.</li>
+          </ul>
+        </article>
+
+        <article class="learn-card">
+          <h3>Limitations of Dijkstra's Algorithm</h3>
+          <ul class="bullet-list list-cons">
+            <li><strong>No negative link weights:</strong> Fails if any link has a negative cost (algorithms like Bellman-Ford are needed instead).</li>
+            <li><strong>Requires full topology knowledge:</strong> Each router must maintain a complete view of the network graph (higher memory than distance-vector protocols).</li>
+            <li><strong>Recomputation overhead:</strong> Frequent link flaps force routers to re-run SPF calculations, increasing CPU usage on large flat networks (which is why OSPF divides large networks into Areas).</li>
+          </ul>
+        </article>
+      </div>
+
+      <!-- Worked Example -->
+      <article class="learn-card worked-example">
+        <div class="worked-header">
+          <div>
+            <h3>Worked Example: Default 6-Router Network (R1 → R6)</h3>
+            <p class="worked-sub">
+              Notice how Dijkstra discovers that <strong>R1 → R3 → R2 → R4 → R5 → R6 (cost 13)</strong> is cheaper than shorter-hop routes like R1 → R2 → R4 → R6 (cost 15)!
+            </p>
+          </div>
+          <button type="button" class="btn btn-cyan btn-sm" id="btn-try-worked-example">
+            Simulate This Example Live
+          </button>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="routing-table worked-table">
+            <thead>
+              <tr>
+                <th>Iteration</th>
+                <th>Selected Router</th>
+                <th>R1</th>
+                <th>R2</th>
+                <th>R3</th>
+                <th>R4</th>
+                <th>R5</th>
+                <th>R6</th>
+                <th>Key Relaxation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Start</td>
+                <td class="mono">—</td>
+                <td class="mono">0</td>
+                <td class="mono">∞</td>
+                <td class="mono">∞</td>
+                <td class="mono">∞</td>
+                <td class="mono">∞</td>
+                <td class="mono">∞</td>
+                <td>Initialize source R1 = 0</td>
+              </tr>
+              <tr>
+                <td>1</td>
+                <td class="mono">R1 (0)</td>
+                <td class="mono cell-visited">0</td>
+                <td class="mono cell-updated">4 (R1)</td>
+                <td class="mono cell-updated">2 (R1)</td>
+                <td class="mono">∞</td>
+                <td class="mono">∞</td>
+                <td class="mono">∞</td>
+                <td>Reach R2 via R1 (4), R3 via R1 (2)</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td class="mono">R3 (2)</td>
+                <td class="mono cell-visited">0</td>
+                <td class="mono cell-updated">3 (R3)</td>
+                <td class="mono cell-visited">2</td>
+                <td class="mono cell-updated">10 (R3)</td>
+                <td class="mono cell-updated">12 (R3)</td>
+                <td class="mono">∞</td>
+                <td>R2 improved: 2 + 1 = 3 &lt; 4</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td class="mono">R2 (3)</td>
+                <td class="mono cell-visited">0</td>
+                <td class="mono cell-visited">3</td>
+                <td class="mono cell-visited">2</td>
+                <td class="mono cell-updated">8 (R2)</td>
+                <td class="mono">12 (R3)</td>
+                <td class="mono">∞</td>
+                <td>R4 improved: 3 + 5 = 8 &lt; 10</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td class="mono">R4 (8)</td>
+                <td class="mono cell-visited">0</td>
+                <td class="mono cell-visited">3</td>
+                <td class="mono cell-visited">2</td>
+                <td class="mono cell-visited">8</td>
+                <td class="mono cell-updated">10 (R4)</td>
+                <td class="mono cell-updated">14 (R4)</td>
+                <td>R5 improved: 8 + 2 = 10; R6 = 14</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td class="mono">R5 (10)</td>
+                <td class="mono cell-visited">0</td>
+                <td class="mono cell-visited">3</td>
+                <td class="mono cell-visited">2</td>
+                <td class="mono cell-visited">8</td>
+                <td class="mono cell-visited">10</td>
+                <td class="mono cell-updated">13 (R5)</td>
+                <td>R6 improved: 10 + 3 = 13 &lt; 14</td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td class="mono">R6 (13)</td>
+                <td class="mono cell-visited">0</td>
+                <td class="mono cell-visited">3</td>
+                <td class="mono cell-visited">2</td>
+                <td class="mono cell-visited">8</td>
+                <td class="mono cell-visited">10</td>
+                <td class="mono cell-visited">13</td>
+                <td><strong>Destination finalized: R1 → R3 → R2 → R4 → R5 → R6 (Cost 13)</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>Dijkstra Routing Simulator · OSI Network Layer (Layer 3) Educational Tool · Built with HTML5, CSS3, JavaScript &amp; Cytoscape.js</p>
+  </footer>
+
+  <!-- Modal: Add Router -->
+  <div class="modal-backdrop hidden" id="modal-add-router" role="dialog" aria-modal="true" aria-labelledby="modal-router-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-router-title">Add New Router</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-add-router" aria-label="Close">×</button>
+      </div>
+      <form id="form-add-router" novalidate>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="input-router-id">Router ID</label>
+            <input type="text" id="input-router-id" class="input-field mono" placeholder="e.g., R7" maxlength="10" autocomplete="off" required />
+            <small class="form-help">Must be unique (letters, numbers, hyphen or underscore; e.g., R7, CORE1).</small>
+          </div>
+          <div class="form-error hidden" id="error-add-router"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-add-router">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Add Router</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Connection -->
+  <div class="modal-backdrop hidden" id="modal-add-connection" role="dialog" aria-modal="true" aria-labelledby="modal-conn-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-conn-title">Add Connection Between Routers</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-add-connection" aria-label="Close">×</button>
+      </div>
+      <form id="form-add-connection" novalidate>
+        <div class="modal-body">
+          <div class="modal-two-col">
+            <div class="form-group">
+              <label for="input-conn-source">Router 1</label>
+              <select id="input-conn-source" class="input-select"></select>
+            </div>
+            <div class="form-group">
+              <label for="input-conn-target">Router 2</label>
+              <select id="input-conn-target" class="input-select"></select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="input-conn-weight">Link Cost (Weight)</label>
+            <input type="number" id="input-conn-weight" class="input-field mono" value="5" min="0" step="1" required />
+            <small class="form-help">Must be a non-negative number (≥ 0). Connections are bidirectional.</small>
+          </div>
+          <div class="form-error hidden" id="error-add-connection"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-add-connection">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Add Connection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts: Algorithm separated from UI controller -->
+  <script src="dijkstra.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
